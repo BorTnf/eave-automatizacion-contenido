@@ -1,0 +1,12 @@
+# Herramienta local: contiene la tabla con los valores reales que se sustituyen
+# al generar esta copia publicable. NO debe subirse nunca.
+sanitizar.py
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store

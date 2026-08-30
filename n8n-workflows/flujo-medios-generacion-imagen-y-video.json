@@ -1,0 +1,1420 @@
+[
+  {
+    "updatedAt": "2026-08-18T14:15:38.549Z",
+    "createdAt": "2026-08-13T17:05:35.621Z",
+    "id": "f5wTZ4gfxCZujMJN",
+    "name": "EAVE - Flujo Medios - Generacion de imagen y vídeo",
+    "description": null,
+    "active": false,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {
+          "content": "## Antes de ejecutar este workflow\n\n1. **ComfyUI** debe estar abierto y corriendo en `http://localhost:8188` con el checkpoint `flux1-dev-fp8.safetensors` disponible (workflow de referencia: `text-to-image flux.json`).\n2. **Notion**: el campo `image_url` ya es tipo **Archivos y medios** (cambiado vía API) y el estado destino usa la opción existente **\"Revisión\"** (no se creó una nueva).\n3. Los nodos HTTP que llaman a la API de Notion llevan **Lowercase Headers = false** en Options — necesario porque la credencial Notion API sólo respeta el header `Notion-Version` si conserva mayúsculas (si no, añade su propio 2022-02-22 y rompe los endpoints nuevos).\n4. Los nodos HTTP que llaman a la API de Notion (Crear subida, Enviar bytes, Actualizar página) usan la credencial **Notion account** — ya debería estar seleccionada porque reutiliza la misma credencial de Flujo A.\n5. Ajusta en el nodo **Configuración** cuántas imágenes lleva un carrusel (`carouselImageCount`, 4 por defecto).\n6. Ejecuta con \"Test workflow\". Procesa las filas con `status: Pendiente` y `content_type` en (image, carousel), una a una.",
+          "height": 620,
+          "width": 480
+        },
+        "id": "m1000000-0000-0000-0000-000000000001",
+        "name": "Notas de configuración",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -1120,
+          -416
+        ]
+      },
+      {
+        "parameters": {},
+        "id": "m1000000-0000-0000-0000-000000000002",
+        "name": "Iniciar manualmente",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          -1120,
+          320
+        ]
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "n1000000-0000-0000-0000-000000000001",
+                "name": "comfyuiUrl",
+                "value": "http://127.0.0.1:8188",
+                "type": "string"
+              },
+              {
+                "id": "n1000000-0000-0000-0000-000000000002",
+                "name": "checkpoint",
+                "value": "flux1-dev-fp8.safetensors",
+                "type": "string"
+              },
+              {
+                "id": "n1000000-0000-0000-0000-000000000003",
+                "name": "negativePrompt",
+                "value": "blurry, low quality, bad anatomy, distorted hands, extra limbs, cartoon, 3d render, illustration, deformed, oversaturated, watermark, text, logo, collage, photo grid, multiple panels, split image, diptych, triptych, contact sheet, multiple frames, side by side comparison, before and after grid",
+                "type": "string"
+              },
+              {
+                "id": "n1000000-0000-0000-0000-000000000004",
+                "name": "carouselImageCount",
+                "value": 4,
+                "type": "number"
+              },
+              {
+                "id": "n1000000-0000-0000-0000-000000000005",
+                "name": "notionVersion",
+                "value": "2026-03-11",
+                "type": "string"
+              },
+              {
+                "id": "n1000000-0000-0000-0000-000000000006",
+                "name": "targetStatus",
+                "value": "Revisión",
+                "type": "string"
+              },
+              {
+                "id": "n2000000-0000-0000-0000-000000000001",
+                "name": "ltxCheckpoint",
+                "value": "ltx-2.3-22b-dev-fp8.safetensors",
+                "type": "string"
+              },
+              {
+                "id": "n2000000-0000-0000-0000-000000000002",
+                "name": "videoWidth",
+                "value": 720,
+                "type": "number"
+              },
+              {
+                "id": "n2000000-0000-0000-0000-000000000003",
+                "name": "videoHeight",
+                "value": 1280,
+                "type": "number"
+              },
+              {
+                "id": "n2000000-0000-0000-0000-000000000004",
+                "name": "sceneDurationSeconds",
+                "value": 7,
+                "type": "number"
+              },
+              {
+                "id": "n2000000-0000-0000-0000-000000000005",
+                "name": "videoFps",
+                "value": 25,
+                "type": "number"
+              },
+              {
+                "id": "n2000000-0000-0000-0000-000000000006",
+                "name": "ffmpegPath",
+                "value": "C:\\RUTA\\A\\ffmpeg.exe",
+                "type": "string"
+              },
+              {
+                "id": "n2000000-0000-0000-0000-000000000007",
+                "name": "comfyuiOutputDir",
+                "value": "C:\\RUTA\\A\\ComfyUI\\output",
+                "type": "string"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "m1000000-0000-0000-0000-000000000003",
+        "name": "Configuración",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.5,
+        "position": [
+          -848,
+          320
+        ]
+      },
+      {
+        "parameters": {
+          "resource": "databasePage",
+          "operation": "getAll",
+          "dataSourceId": {
+            "__rl": true,
+            "value": "TU_NOTION_DATA_SOURCE_ID",
+            "mode": "list",
+            "cachedResultName": "Contenido Social (Pipeline)",
+            "cachedResultUrl": "https://app.notion.com/p/TU_NOTION_PAGE_ID"
+          },
+          "returnAll": true,
+          "filterType": "json",
+          "filterJson": "{\"and\":[{\"property\":\"status\",\"status\":{\"equals\":\"Pendiente\"}},{\"or\":[{\"property\":\"content_type\",\"select\":{\"equals\":\"image\"}},{\"property\":\"content_type\",\"select\":{\"equals\":\"carousel\"}},{\"property\":\"content_type\",\"select\":{\"equals\":\"video\"}}]}]}",
+          "options": {}
+        },
+        "id": "m1000000-0000-0000-0000-000000000004",
+        "name": "Buscar ideas pendientes",
+        "type": "n8n-nodes-base.notion",
+        "typeVersion": 3,
+        "position": [
+          -576,
+          320
+        ],
+        "credentials": {
+          "notionApi": {
+            "id": "ID_CREDENCIAL_NOTION",
+            "name": "Notion account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "id": "m1000000-0000-0000-0000-000000000005",
+        "name": "Recorrer una a una",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          -304,
+          320
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const cfg = $('Configuración').first().json;\nconst contentType = $json.property_content_type;\nconst batchSize = contentType === 'carousel' ? cfg.carouselImageCount : 1;\nconst seed = Math.floor(Math.random() * 1e15);\nconst safePrefix = 'EAVE_' + String($json.id).replace(/-/g, '').slice(0, 16);\n\nlet positivePrompt = $json.property_image_prompt || '';\nif (contentType === 'carousel') {\n  positivePrompt = positivePrompt.replace(/^series of[^,]*images?\\s+(showing|of|depicting)\\s+/i, '');\n  positivePrompt = 'Single photograph, one scene only, no grid, no collage, no multiple panels: ' + positivePrompt;\n}\n\nconst comfyPrompt = {\n  '7': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: cfg.checkpoint } },\n  '5': { class_type: 'CLIPTextEncode', inputs: { clip: ['7', 1], text: positivePrompt } },\n  '6': { class_type: 'CLIPTextEncode', inputs: { clip: ['7', 1], text: cfg.negativePrompt } },\n  '4': { class_type: 'EmptyLatentImage', inputs: { width: 1024, height: 1024, batch_size: batchSize } },\n  '1': { class_type: 'KSampler', inputs: { model: ['7', 0], positive: ['5', 0], negative: ['6', 0], latent_image: ['4', 0], seed: seed, steps: 20, cfg: 1, sampler_name: 'euler', scheduler: 'beta', denoise: 1 } },\n  '2': { class_type: 'VAEDecode', inputs: { samples: ['1', 0], vae: ['7', 2] } },\n  '3': { class_type: 'SaveImage', inputs: { images: ['2', 0], filename_prefix: safePrefix } }\n};\n\nreturn [{ json: { ...$json, comfyPrompt: comfyPrompt, batchSize: batchSize } }];"
+        },
+        "id": "m1000000-0000-0000-0000-000000000006",
+        "name": "Preparar prompt ComfyUI",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -32,
+          176
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $('Configuración').first().json.comfyuiUrl }}/prompt",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ prompt: $json.comfyPrompt, client_id: 'eave-n8n-flujo-medios' }) }}",
+          "options": {}
+        },
+        "id": "m1000000-0000-0000-0000-000000000007",
+        "name": "Encolar en ComfyUI",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          240,
+          176
+        ]
+      },
+      {
+        "parameters": {
+          "amount": 6
+        },
+        "id": "m1000000-0000-0000-0000-000000000008",
+        "name": "Esperar generación",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.1,
+        "position": [
+          512,
+          176
+        ],
+        "webhookId": "m1000000-wait-flujo-medios-0001"
+      },
+      {
+        "parameters": {
+          "url": "={{ $('Configuración').first().json.comfyuiUrl }}/history/{{ $('Encolar en ComfyUI').item.json.prompt_id }}",
+          "options": {}
+        },
+        "id": "m1000000-0000-0000-0000-000000000009",
+        "name": "Comprobar historial",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          784,
+          176
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "o1000000-0000-0000-0000-000000000001",
+                "leftValue": "={{ Object.keys($json).length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "m1000000-0000-0000-0000-00000000000a",
+        "name": "¿Listo?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1056,
+          176
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const promptId = $('Encolar en ComfyUI').first().json.prompt_id;\nconst history = $json[promptId];\nconst images = (history && history.outputs && history.outputs['3'] && history.outputs['3'].images) || [];\nconst cfg = $('Configuración').first().json;\nconst source = $('Preparar prompt ComfyUI').first().json;\n\nreturn images.map((img) => ({\n  json: {\n    pageId: source.id,\n    filename: img.filename,\n    subfolder: img.subfolder,\n    type: img.type,\n    comfyuiUrl: cfg.comfyuiUrl,\n    notionVersion: cfg.notionVersion,\n  },\n}));"
+        },
+        "id": "m1000000-0000-0000-0000-00000000000b",
+        "name": "Listar imágenes generadas",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1328,
+          80
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.notion.com/v1/file_uploads",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "notionApi",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Notion-Version",
+                "value": "={{ $json.notionVersion }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ filename: $json.filename, content_type: 'image/png' }) }}",
+          "options": {
+            "lowercaseHeaders": false
+          }
+        },
+        "id": "m1000000-0000-0000-0000-00000000000c",
+        "name": "Crear subida en Notion",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1600,
+          80
+        ],
+        "credentials": {
+          "notionApi": {
+            "id": "ID_CREDENCIAL_NOTION",
+            "name": "Notion account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "url": "={{ $('Listar imágenes generadas').item.json.comfyuiUrl }}/view",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "filename",
+                "value": "={{ $('Listar imágenes generadas').item.json.filename }}"
+              },
+              {
+                "name": "subfolder",
+                "value": "={{ $('Listar imágenes generadas').item.json.subfolder }}"
+              },
+              {
+                "name": "type",
+                "value": "={{ $('Listar imágenes generadas').item.json.type }}"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "file"
+              }
+            }
+          }
+        },
+        "id": "m1000000-0000-0000-0000-00000000000d",
+        "name": "Descargar imagen",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1872,
+          80
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "=https://api.notion.com/v1/file_uploads/{{ $('Crear subida en Notion').item.json.id }}/send",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "notionApi",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Notion-Version",
+                "value": "={{ $('Listar imágenes generadas').item.json.notionVersion }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "contentType": "multipart-form-data",
+          "bodyParameters": {
+            "parameters": [
+              {
+                "parameterType": "formBinaryData",
+                "name": "file",
+                "inputDataFieldName": "data"
+              }
+            ]
+          },
+          "options": {
+            "lowercaseHeaders": false
+          }
+        },
+        "id": "m1000000-0000-0000-0000-00000000000e",
+        "name": "Enviar bytes a Notion",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2144,
+          80
+        ],
+        "credentials": {
+          "notionApi": {
+            "id": "ID_CREDENCIAL_NOTION",
+            "name": "Notion account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const items = $input.all();\nconst files = items.map((item, idx) => ({\n  type: 'file_upload',\n  file_upload: { id: item.json.id },\n  name: 'imagen-' + (idx + 1) + '.png',\n}));\nconst pageId = $('Listar imágenes generadas').first().json.pageId;\nconst cfg = $('Configuración').first().json;\n\nreturn [{ json: { pageId: pageId, notionVersion: cfg.notionVersion, targetStatus: cfg.targetStatus, files: files } }];"
+        },
+        "id": "m1000000-0000-0000-0000-00000000000f",
+        "name": "Agrupar archivos de la página",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2416,
+          80
+        ]
+      },
+      {
+        "parameters": {
+          "method": "PATCH",
+          "url": "=https://api.notion.com/v1/pages/{{ $json.pageId }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "notionApi",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Notion-Version",
+                "value": "={{ $json.notionVersion }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ properties: { image_url: { files: $json.files }, status: { status: { name: $json.targetStatus } } } }) }}",
+          "options": {
+            "lowercaseHeaders": false
+          }
+        },
+        "id": "m1000000-0000-0000-0000-000000000010",
+        "name": "Actualizar página en Notion",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2688,
+          80
+        ],
+        "credentials": {
+          "notionApi": {
+            "id": "ID_CREDENCIAL_NOTION",
+            "name": "Notion account"
+          }
+        }
+      },
+      {
+        "parameters": {},
+        "id": "m1000000-0000-0000-0000-000000000011",
+        "name": "Completado",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          -32,
+          480
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "v1000000-0000-0000-0000-000000000001",
+                "leftValue": "={{ $json.property_content_type }}",
+                "rightValue": "video",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                }
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "v1000000-0000-0000-0000-000000000002",
+        "name": "¿Tipo de contenido?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          -304,
+          624
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const raw = ($json.property_voiceover_script || '').trim();\nconst pageId = $json.id;\nconst fallbackVisual = $json.property_image_prompt || '';\n\nconst sceneRegex = /Scene\\s+(\\d+)\\s*\\([^)]*\\)\\s*\\n+\\s*Visual:\\s*([\\s\\S]*?)\\n\\s*Voiceover:\\s*\"[^\"]*\"/gi;\nconst scenes = [];\nlet m;\nwhile ((m = sceneRegex.exec(raw)) !== null) {\n  scenes.push({ index: Number(m[1]), visual: m[2].trim() });\n}\n\nif (scenes.length === 0) {\n  scenes.push({ index: 1, visual: fallbackVisual });\n}\n\nreturn scenes.map((s) => ({\n  json: {\n    pageId: pageId,\n    sceneIndex: s.index,\n    totalScenes: scenes.length,\n    visual: s.visual,\n  },\n}));"
+        },
+        "id": "v1000000-0000-0000-0000-000000000003",
+        "name": "Parsear escenas",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -32,
+          704
+        ]
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "id": "v1000000-0000-0000-0000-000000000004",
+        "name": "Recorrer escenas",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          240,
+          704
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const cfg = $('Configuración').first().json;\nconst scene = $json;\nconst seed = Math.floor(Math.random() * 1e15);\nconst safePrefix = 'EAVEVID_' + String(scene.pageId).replace(/-/g, '').slice(0, 12) + '_s' + scene.sceneIndex;\n\nconst comfyPrompt = {\n  '7': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: cfg.checkpoint } },\n  '5': { class_type: 'CLIPTextEncode', inputs: { clip: ['7', 1], text: scene.visual } },\n  '6': { class_type: 'CLIPTextEncode', inputs: { clip: ['7', 1], text: cfg.negativePrompt } },\n  '4': { class_type: 'EmptyLatentImage', inputs: { width: cfg.videoWidth, height: cfg.videoHeight, batch_size: 1 } },\n  '1': { class_type: 'KSampler', inputs: { model: ['7', 0], positive: ['5', 0], negative: ['6', 0], latent_image: ['4', 0], seed: seed, steps: 20, cfg: 1, sampler_name: 'euler', scheduler: 'beta', denoise: 1 } },\n  '2': { class_type: 'VAEDecode', inputs: { samples: ['1', 0], vae: ['7', 2] } },\n  '3': { class_type: 'SaveImage', inputs: { images: ['2', 0], filename_prefix: safePrefix } }\n};\n\nreturn [{ json: { ...scene, comfyPrompt: comfyPrompt, framePrefix: safePrefix } }];"
+        },
+        "id": "v1000000-0000-0000-0000-000000000005",
+        "name": "Preparar prompt Flux (escena)",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          512,
+          608
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $('Configuración').first().json.comfyuiUrl }}/prompt",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ prompt: $json.comfyPrompt, client_id: 'eave-n8n-flujo-medios-video' }) }}",
+          "options": {}
+        },
+        "id": "v1000000-0000-0000-0000-000000000006",
+        "name": "Encolar frame vídeo",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          784,
+          608
+        ]
+      },
+      {
+        "parameters": {
+          "amount": 6
+        },
+        "id": "v1000000-0000-0000-0000-000000000007",
+        "name": "Esperar frame vídeo",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.1,
+        "position": [
+          1056,
+          608
+        ],
+        "webhookId": "v1000000-wait-frame-video-0001"
+      },
+      {
+        "parameters": {
+          "url": "={{ $('Configuración').first().json.comfyuiUrl }}/history/{{ $('Encolar frame vídeo').item.json.prompt_id }}",
+          "options": {}
+        },
+        "id": "v1000000-0000-0000-0000-000000000008",
+        "name": "Comprobar historial frame",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1328,
+          608
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "v1000000-0000-0000-0000-000000000009",
+                "leftValue": "={{ Object.keys($json).length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "v1000000-0000-0000-0000-00000000000a",
+        "name": "¿Frame listo?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1600,
+          608
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const promptId = $('Encolar frame vídeo').first().json.prompt_id;\nconst history = $json[promptId];\nconst images = (history && history.outputs && history.outputs['3'] && history.outputs['3'].images) || [];\nconst img = images[0];\nconst scene = $('Preparar prompt Flux (escena)').first().json;\nconst bracketRef = (img.subfolder ? img.subfolder + '/' : '') + img.filename + ' [output]';\n\nreturn [{ json: { ...scene, frameImageRef: bracketRef } }];"
+        },
+        "id": "v1000000-0000-0000-0000-00000000000b",
+        "name": "Extraer nombre de frame",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1872,
+          528
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const cfg = $('Configuración').first().json;\nconst frame = $json;\nconst graph = {\"75\":{\"inputs\":{\"filename_prefix\":\"video/LTX_2.3_i2v\",\"format\":\"auto\",\"codec\":\"auto\",\"video\":[\"320:310\",0]},\"class_type\":\"SaveVideo\",\"_meta\":{\"title\":\"Guardar video\"}},\"269\":{\"inputs\":{\"image\":\"ComfyUI_00004_.png\"},\"class_type\":\"LoadImage\",\"_meta\":{\"title\":\"Cargar Imagen\"}},\"320:276\":{\"inputs\":{\"noise_seed\":42},\"class_type\":\"RandomNoise\",\"_meta\":{\"title\":\"Ruido aleatorio\"}},\"320:277\":{\"inputs\":{\"noise_seed\":60540193790228},\"class_type\":\"RandomNoise\",\"_meta\":{\"title\":\"Ruido aleatorio\"}},\"320:278\":{\"inputs\":{\"video_latent\":[\"320:288\",0],\"audio_latent\":[\"320:307\",1]},\"class_type\":\"LTXVConcatAVLatent\",\"_meta\":{\"title\":\"LTXVConcatAVLatent\"}},\"320:279\":{\"inputs\":{\"ckpt_name\":\"ltx-2.3-22b-dev-fp8.safetensors\"},\"class_type\":\"LTXVAudioVAELoader\",\"_meta\":{\"title\":\"Cargador de LTXV Audio VAE\"}},\"320:280\":{\"inputs\":{\"sampler_name\":\"euler\"},\"class_type\":\"KSamplerSelect\",\"_meta\":{\"title\":\"KSamplerSelect\"}},\"320:281\":{\"inputs\":{\"sigmas\":\"0.85, 0.7250, 0.4219, 0.0\"},\"class_type\":\"ManualSigmas\",\"_meta\":{\"title\":\"ManualSigmas\"}},\"320:282\":{\"inputs\":{\"cfg\":1,\"model\":[\"320:285\",0],\"positive\":[\"320:284\",0],\"negative\":[\"320:284\",1]},\"class_type\":\"CFGGuider\",\"_meta\":{\"title\":\"GuíaCFG\"}},\"320:283\":{\"inputs\":{\"noise\":[\"320:277\",0],\"guider\":[\"320:314\",0],\"sampler\":[\"320:291\",0],\"sigmas\":[\"320:306\",0],\"latent_image\":[\"320:318\",0]},\"class_type\":\"SamplerCustomAdvanced\",\"_meta\":{\"title\":\"SamplerCustomAdvanced\"}},\"320:284\":{\"inputs\":{\"positive\":[\"320:304\",0],\"negative\":[\"320:304\",1],\"latent\":[\"320:307\",0]},\"class_type\":\"LTXVCropGuides\",\"_meta\":{\"title\":\"LTXVCropGuides\"}},\"320:285\":{\"inputs\":{\"lora_name\":\"ltx_2.3_22b_distilled_1.1_lora_dynamic_fro09_avg_rank_111_bf16.safetensors\",\"strength_model\":0.5,\"model\":[\"320:316\",0]},\"class_type\":\"LoraLoaderModelOnly\",\"_meta\":{\"title\":\"CargadorLoRAModeloSolo\"}},\"320:286\":{\"inputs\":{\"longer_edge\":1536,\"images\":[\"320:290\",0]},\"class_type\":\"ResizeImagesByLongerEdge\",\"_meta\":{\"title\":\"Redimensionar imágenes por el borde más largo\"}},\"320:287\":{\"inputs\":{\"samples\":[\"320:307\",0],\"upscale_model\":[\"320:311\",0],\"vae\":[\"320:316\",2]},\"class_type\":\"LTXVLatentUpsampler\",\"_meta\":{\"title\":\"LTXVLatentUpsampler\"}},\"320:288\":{\"inputs\":{\"strength\":1,\"bypass\":[\"320:302\",0],\"vae\":[\"320:316\",2],\"image\":[\"320:289\",0],\"latent\":[\"320:287\",0]},\"class_type\":\"LTXVImgToVideoInplace\",\"_meta\":{\"title\":\"LTXVImgToVideoInplace\"}},\"320:289\":{\"inputs\":{\"img_compression\":18,\"image\":[\"320:286\",0]},\"class_type\":\"LTXVPreprocess\",\"_meta\":{\"title\":\"LTXVPreprocesar\"}},\"320:290\":{\"inputs\":{\"resize_type\":\"scale dimensions\",\"resize_type.width\":[\"320:312\",0],\"resize_type.height\":[\"320:299\",0],\"resize_type.crop\":\"center\",\"scale_method\":\"lanczos\",\"input\":[\"269\",0]},\"class_type\":\"ResizeImageMaskNode\",\"_meta\":{\"title\":\"Redimensionar Imagen/Máscara\"}},\"320:291\":{\"inputs\":{\"sampler_name\":\"euler\"},\"class_type\":\"KSamplerSelect\",\"_meta\":{\"title\":\"KSamplerSelect\"}},\"320:292\":{\"inputs\":{\"expression\":\"a/2\",\"values.a\":[\"320:312\",0]},\"class_type\":\"ComfyMathExpression\",\"_meta\":{\"title\":\"Expresión matemática\"}},\"320:294\":{\"inputs\":{\"expression\":\"a/2\",\"values.a\":[\"320:299\",0]},\"class_type\":\"ComfyMathExpression\",\"_meta\":{\"title\":\"Expresión matemática\"}},\"320:295\":{\"inputs\":{\"width\":[\"320:292\",1],\"height\":[\"320:294\",1],\"length\":[\"320:323\",1],\"batch_size\":1},\"class_type\":\"EmptyLTXVLatentVideo\",\"_meta\":{\"title\":\"EmptyLTXVLatentVideo\"}},\"320:296\":{\"inputs\":{\"strength\":0.7,\"bypass\":[\"320:302\",0],\"vae\":[\"320:316\",2],\"image\":[\"320:289\",0],\"latent\":[\"320:295\",0]},\"class_type\":\"LTXVImgToVideoInplace\",\"_meta\":{\"title\":\"LTXVImgToVideoInplace\"}},\"320:297\":{\"inputs\":{\"samples\":[\"320:309\",1],\"audio_vae\":[\"320:279\",0]},\"class_type\":\"LTXVAudioVAEDecode\",\"_meta\":{\"title\":\"Decodificar LTXV Audio VAE\"}},\"320:298\":{\"inputs\":{\"expression\":\"a\",\"values.a\":[\"320:300\",0]},\"class_type\":\"ComfyMathExpression\",\"_meta\":{\"title\":\"Expresión matemática\"}},\"320:299\":{\"inputs\":{\"value\":720},\"class_type\":\"PrimitiveInt\",\"_meta\":{\"title\":\"Height\"}},\"320:300\":{\"inputs\":{\"value\":25},\"class_type\":\"PrimitiveInt\",\"_meta\":{\"title\":\"Frame Rate\"}},\"320:301\":{\"inputs\":{\"value\":5},\"class_type\":\"PrimitiveInt\",\"_meta\":{\"title\":\"Duration\"}},\"320:302\":{\"inputs\":{\"value\":false},\"class_type\":\"PrimitiveBoolean\",\"_meta\":{\"title\":\"Switch to Text to Video?\"}},\"320:303\":{\"inputs\":{\"text\":[\"320:327\",0],\"clip\":[\"320:317\",0]},\"class_type\":\"CLIPTextEncode\",\"_meta\":{\"title\":\"Codificar Texto CLIP (Prompt)\"}},\"320:304\":{\"inputs\":{\"frame_rate\":[\"320:298\",0],\"positive\":[\"320:303\",0],\"negative\":[\"320:313\",0]},\"class_type\":\"LTXVConditioning\",\"_meta\":{\"title\":\"LTXVConditioning\"}},\"320:305\":{\"inputs\":{\"frames_number\":[\"320:323\",1],\"frame_rate\":[\"320:298\",1],\"batch_size\":1,\"audio_vae\":[\"320:279\",0]},\"class_type\":\"LTXVEmptyLatentAudio\",\"_meta\":{\"title\":\"LTXV Audio Latente Vacío\"}},\"320:306\":{\"inputs\":{\"sigmas\":\"1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0\"},\"class_type\":\"ManualSigmas\",\"_meta\":{\"title\":\"ManualSigmas\"}},\"320:307\":{\"inputs\":{\"av_latent\":[\"320:283\",0]},\"class_type\":\"LTXVSeparateAVLatent\",\"_meta\":{\"title\":\"LTXVSeparateAVLatent\"}},\"320:308\":{\"inputs\":{\"noise\":[\"320:276\",0],\"guider\":[\"320:282\",0],\"sampler\":[\"320:280\",0],\"sigmas\":[\"320:281\",0],\"latent_image\":[\"320:278\",0]},\"class_type\":\"SamplerCustomAdvanced\",\"_meta\":{\"title\":\"SamplerCustomAdvanced\"}},\"320:309\":{\"inputs\":{\"av_latent\":[\"320:308\",0]},\"class_type\":\"LTXVSeparateAVLatent\",\"_meta\":{\"title\":\"LTXVSeparateAVLatent\"}},\"320:310\":{\"inputs\":{\"fps\":[\"320:298\",0],\"bit_depth\":8,\"images\":[\"320:315\",0],\"audio\":[\"320:297\",0]},\"class_type\":\"CreateVideo\",\"_meta\":{\"title\":\"Crear video\"}},\"320:311\":{\"inputs\":{\"model_name\":\"ltx-2.3-spatial-upscaler-x2-1.1.safetensors\"},\"class_type\":\"LatentUpscaleModelLoader\",\"_meta\":{\"title\":\"Cargar modelo de escalado Latent\"}},\"320:312\":{\"inputs\":{\"value\":1280},\"class_type\":\"PrimitiveInt\",\"_meta\":{\"title\":\"Width\"}},\"320:313\":{\"inputs\":{\"text\":\"pc game, console game, video game, cartoon, childish, ugly\",\"clip\":[\"320:317\",0]},\"class_type\":\"CLIPTextEncode\",\"_meta\":{\"title\":\"Codificar Texto CLIP (Prompt)\"}},\"320:314\":{\"inputs\":{\"cfg\":1,\"model\":[\"320:285\",0],\"positive\":[\"320:304\",0],\"negative\":[\"320:304\",1]},\"class_type\":\"CFGGuider\",\"_meta\":{\"title\":\"GuíaCFG\"}},\"320:315\":{\"inputs\":{\"tile_size\":768,\"overlap\":64,\"temporal_size\":4096,\"temporal_overlap\":4,\"samples\":[\"320:309\",0],\"vae\":[\"320:316\",2]},\"class_type\":\"VAEDecodeTiled\",\"_meta\":{\"title\":\"VAE Decodificar (Mosaico)\"}},\"320:316\":{\"inputs\":{\"ckpt_name\":\"ltx-2.3-22b-dev-fp8.safetensors\"},\"class_type\":\"CheckpointLoaderSimple\",\"_meta\":{\"title\":\"Cargar Punto de Control\"}},\"320:317\":{\"inputs\":{\"text_encoder\":\"gemma_3_12B_it_fp4_mixed.safetensors\",\"ckpt_name\":\"ltx-2.3-22b-dev-fp8.safetensors\",\"device\":\"default\"},\"class_type\":\"LTXAVTextEncoderLoader\",\"_meta\":{\"title\":\"Cargador de codificador de texto LTXV Audio\"}},\"320:318\":{\"inputs\":{\"video_latent\":[\"320:296\",0],\"audio_latent\":[\"320:305\",0]},\"class_type\":\"LTXVConcatAVLatent\",\"_meta\":{\"title\":\"LTXVConcatAVLatent\"}},\"320:319\":{\"inputs\":{\"value\":\"PLACEHOLDER_PROMPT\"},\"class_type\":\"PrimitiveStringMultiline\",\"_meta\":{\"title\":\"Prompt\"}},\"320:323\":{\"inputs\":{\"expression\":\"a * b + 1\",\"values.a\":[\"320:301\",0],\"values.b\":[\"320:300\",0]},\"class_type\":\"ComfyMathExpression\",\"_meta\":{\"title\":\"Math Expression (length)\"}},\"320:324\":{\"inputs\":{\"lora_name\":\"gemma-3-12b-it-abliterated_lora_rank64_bf16.safetensors\",\"strength_model\":1,\"strength_clip\":1,\"model\":[\"320:285\",0],\"clip\":[\"320:317\",0]},\"class_type\":\"LoraLoader\",\"_meta\":{\"title\":\"Cargar LoRA\"}},\"320:325\":{\"inputs\":{\"prompt\":[\"320:319\",0],\"max_length\":2048,\"sampling_mode\":\"on\",\"sampling_mode.temperature\":0.7,\"sampling_mode.top_k\":64,\"sampling_mode.top_p\":0.95,\"sampling_mode.min_p\":0.05,\"sampling_mode.repetition_penalty\":1.05,\"sampling_mode.seed\":0,\"sampling_mode.presence_penalty\":0,\"thinking\":false,\"use_default_template\":true,\"clip\":[\"320:324\",1]},\"class_type\":\"TextGenerateLTX2Prompt\",\"_meta\":{\"title\":\"TextGenerateLTX2Prompt\"}},\"320:326\":{\"inputs\":{\"source\":[\"320:327\",0]},\"class_type\":\"PreviewAny\",\"_meta\":{\"title\":\"Vista previa de cualquier\"}},\"320:327\":{\"inputs\":{\"switch\":[\"320:328\",0],\"on_false\":[\"320:319\",0],\"on_true\":[\"320:325\",0]},\"class_type\":\"ComfySwitchNode\",\"_meta\":{\"title\":\"Interruptor\"}},\"320:328\":{\"inputs\":{\"value\":false},\"class_type\":\"PrimitiveBoolean\",\"_meta\":{\"title\":\"Boolean (Enable Prompt Enhance)\"}}};\n\ngraph['269'].inputs.image = frame.frameImageRef;\ngraph['320:319'].inputs.value = frame.visual + '. Subtle natural camera movement, gentle handheld motion, cinematic photography, realistic, clean footage, vertical format.';\ngraph['320:312'].inputs.value = cfg.videoWidth;\ngraph['320:299'].inputs.value = cfg.videoHeight;\ngraph['320:301'].inputs.value = cfg.sceneDurationSeconds;\ngraph['320:300'].inputs.value = cfg.videoFps;\ngraph['320:277'].inputs.noise_seed = Math.floor(Math.random() * 1e15);\ngraph['75'].inputs.filename_prefix = 'video/' + frame.framePrefix;\n\nreturn [{ json: { ...frame, comfyPrompt: graph } }];"
+        },
+        "id": "v1000000-0000-0000-0000-00000000000c",
+        "name": "Preparar prompt LTX (escena)",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          2144,
+          528
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $('Configuración').first().json.comfyuiUrl }}/prompt",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ prompt: $json.comfyPrompt, client_id: 'eave-n8n-flujo-medios-video' }) }}",
+          "options": {}
+        },
+        "id": "v1000000-0000-0000-0000-00000000000d",
+        "name": "Encolar clip vídeo",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2416,
+          528
+        ]
+      },
+      {
+        "parameters": {
+          "amount": 15
+        },
+        "id": "v1000000-0000-0000-0000-00000000000e",
+        "name": "Esperar clip vídeo",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.1,
+        "position": [
+          2688,
+          528
+        ],
+        "webhookId": "v1000000-wait-clip-video-0001"
+      },
+      {
+        "parameters": {
+          "url": "={{ $('Configuración').first().json.comfyuiUrl }}/history/{{ $('Encolar clip vídeo').item.json.prompt_id }}",
+          "options": {}
+        },
+        "id": "v1000000-0000-0000-0000-00000000000f",
+        "name": "Comprobar historial clip",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2960,
+          528
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "v1000000-0000-0000-0000-000000000010",
+                "leftValue": "={{ Object.keys($json).length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "v1000000-0000-0000-0000-000000000011",
+        "name": "¿Clip listo?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          3232,
+          528
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const promptId = $('Encolar clip vídeo').first().json.prompt_id;\nconst history = $json[promptId];\nconst videos = (history && history.outputs && history.outputs['75'] && history.outputs['75'].images) || [];\nconst vid = videos[0];\nconst frame = $('Preparar prompt LTX (escena)').first().json;\n\nreturn [{ json: { pageId: frame.pageId, sceneIndex: frame.sceneIndex, totalScenes: frame.totalScenes, videoFilename: vid.filename, videoSubfolder: vid.subfolder } }];"
+        },
+        "id": "v1000000-0000-0000-0000-000000000012",
+        "name": "Extraer vídeo de escena",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          3504,
+          448
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const items = $input.all().map((i) => i.json).sort((a, b) => a.sceneIndex - b.sceneIndex);\nconst cfg = $('Configuración').first().json;\nconst outputRoot = cfg.comfyuiOutputDir;\nconst pageId = items[0].pageId;\nconst safeId = String(pageId).replace(/-/g, '').slice(0, 12);\nconst finalFilename = 'EAVEVID_' + safeId + '_final.mp4';\nconst finalPath = outputRoot + '\\\\video\\\\' + finalFilename;\n\nconst inputPaths = items.map((it) => outputRoot + '\\\\' + it.videoSubfolder + '\\\\' + it.videoFilename);\n\nlet ffmpegArgs;\nif (inputPaths.length === 1) {\n  ffmpegArgs = '-y -i \"' + inputPaths[0] + '\" -an -c:v copy \"' + finalPath + '\"';\n} else {\n  const inputsArg = inputPaths.map((p) => '-i \"' + p + '\"').join(' ');\n  const filterInputs = inputPaths.map((_, idx) => '[' + idx + ':v]').join('');\n  const filter = filterInputs + 'concat=n=' + inputPaths.length + ':v=1:a=0[outv]';\n  ffmpegArgs = '-y ' + inputsArg + ' -filter_complex \"' + filter + '\" -map \"[outv]\" \"' + finalPath + '\"';\n}\n\nconst fullCommand = '\"' + cfg.ffmpegPath + '\" ' + ffmpegArgs;\n\nreturn [{ json: { pageId: pageId, finalFilename: finalFilename, finalPath: finalPath, fullCommand: fullCommand, comfyuiUrl: cfg.comfyuiUrl, notionVersion: cfg.notionVersion, targetStatus: cfg.targetStatus } }];"
+        },
+        "id": "v1000000-0000-0000-0000-000000000013",
+        "name": "Preparar concatenación",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          240,
+          992
+        ]
+      },
+      {
+        "parameters": {
+          "command": "={{ $json.fullCommand }}"
+        },
+        "id": "v1000000-0000-0000-0000-000000000014",
+        "name": "Ejecutar ffmpeg",
+        "type": "n8n-nodes-base.executeCommand",
+        "typeVersion": 1,
+        "position": [
+          512,
+          992
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.notion.com/v1/file_uploads",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "notionApi",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Notion-Version",
+                "value": "={{ $('Preparar concatenación').item.json.notionVersion }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ filename: $('Preparar concatenación').item.json.finalFilename, content_type: 'video/mp4' }) }}",
+          "options": {
+            "lowercaseHeaders": false
+          }
+        },
+        "id": "v1000000-0000-0000-0000-000000000015",
+        "name": "Crear subida vídeo en Notion",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          784,
+          992
+        ],
+        "credentials": {
+          "notionApi": {
+            "id": "ID_CREDENCIAL_NOTION",
+            "name": "Notion account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "url": "={{ $('Preparar concatenación').item.json.comfyuiUrl }}/view",
+          "sendQuery": true,
+          "queryParameters": {
+            "parameters": [
+              {
+                "name": "filename",
+                "value": "={{ $('Preparar concatenación').item.json.finalFilename }}"
+              },
+              {
+                "name": "subfolder",
+                "value": "video"
+              },
+              {
+                "name": "type",
+                "value": "output"
+              }
+            ]
+          },
+          "options": {
+            "response": {
+              "response": {
+                "responseFormat": "file"
+              }
+            }
+          }
+        },
+        "id": "v1000000-0000-0000-0000-000000000016",
+        "name": "Descargar vídeo final",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1056,
+          992
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "=https://api.notion.com/v1/file_uploads/{{ $('Crear subida vídeo en Notion').item.json.id }}/send",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "notionApi",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Notion-Version",
+                "value": "={{ $('Preparar concatenación').item.json.notionVersion }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "contentType": "multipart-form-data",
+          "bodyParameters": {
+            "parameters": [
+              {
+                "parameterType": "formBinaryData",
+                "name": "file",
+                "inputDataFieldName": "data"
+              }
+            ]
+          },
+          "options": {
+            "lowercaseHeaders": false
+          }
+        },
+        "id": "v1000000-0000-0000-0000-000000000017",
+        "name": "Enviar bytes vídeo a Notion",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1328,
+          992
+        ],
+        "credentials": {
+          "notionApi": {
+            "id": "ID_CREDENCIAL_NOTION",
+            "name": "Notion account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "method": "PATCH",
+          "url": "=https://api.notion.com/v1/pages/{{ $('Preparar concatenación').item.json.pageId }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "notionApi",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Notion-Version",
+                "value": "={{ $('Preparar concatenación').item.json.notionVersion }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ properties: { video_url: { files: [{ type: 'file_upload', file_upload: { id: $('Crear subida vídeo en Notion').item.json.id }, name: $('Preparar concatenación').item.json.finalFilename }] }, status: { status: { name: $('Preparar concatenación').item.json.targetStatus } } } }) }}",
+          "options": {
+            "lowercaseHeaders": false
+          }
+        },
+        "id": "v1000000-0000-0000-0000-000000000018",
+        "name": "Actualizar página vídeo en Notion",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1600,
+          992
+        ],
+        "credentials": {
+          "notionApi": {
+            "id": "ID_CREDENCIAL_NOTION",
+            "name": "Notion account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const cfg = $('Configuración').first().json;\nconst pageId = $('Preparar concatenación').first().json.pageId;\nconst safeId = String(pageId).replace(/-/g, '').slice(0, 12);\nconst outputRoot = cfg.comfyuiOutputDir;\n\nconst cmd = 'del /Q \"' + outputRoot + '\\\\EAVEVID_' + safeId + '_s*.png\" & del /Q \"' + outputRoot + '\\\\video\\\\EAVEVID_' + safeId + '_s*.mp4\"';\n\nreturn [{ json: { cleanupCommand: cmd } }];"
+        },
+        "id": "v1000000-0000-0000-0000-000000000019",
+        "name": "Preparar limpieza escenas",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1872,
+          980
+        ]
+      },
+      {
+        "parameters": {
+          "executeOnce": true,
+          "command": "={{ $json.cleanupCommand }}"
+        },
+        "id": "v1000000-0000-0000-0000-00000000001a",
+        "name": "Limpiar clips de escena",
+        "type": "n8n-nodes-base.executeCommand",
+        "typeVersion": 1,
+        "position": [
+          2144,
+          980
+        ]
+      }
+    ],
+    "connections": {
+      "Iniciar manualmente": {
+        "main": [
+          [
+            {
+              "node": "Configuración",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Configuración": {
+        "main": [
+          [
+            {
+              "node": "Buscar ideas pendientes",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Buscar ideas pendientes": {
+        "main": [
+          [
+            {
+              "node": "Recorrer una a una",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Recorrer una a una": {
+        "main": [
+          [
+            {
+              "node": "Completado",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "¿Tipo de contenido?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Preparar prompt ComfyUI": {
+        "main": [
+          [
+            {
+              "node": "Encolar en ComfyUI",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Encolar en ComfyUI": {
+        "main": [
+          [
+            {
+              "node": "Esperar generación",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Esperar generación": {
+        "main": [
+          [
+            {
+              "node": "Comprobar historial",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Comprobar historial": {
+        "main": [
+          [
+            {
+              "node": "¿Listo?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿Listo?": {
+        "main": [
+          [
+            {
+              "node": "Listar imágenes generadas",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Esperar generación",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Listar imágenes generadas": {
+        "main": [
+          [
+            {
+              "node": "Crear subida en Notion",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Crear subida en Notion": {
+        "main": [
+          [
+            {
+              "node": "Descargar imagen",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Descargar imagen": {
+        "main": [
+          [
+            {
+              "node": "Enviar bytes a Notion",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Enviar bytes a Notion": {
+        "main": [
+          [
+            {
+              "node": "Agrupar archivos de la página",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Agrupar archivos de la página": {
+        "main": [
+          [
+            {
+              "node": "Actualizar página en Notion",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Actualizar página en Notion": {
+        "main": [
+          [
+            {
+              "node": "Recorrer una a una",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿Tipo de contenido?": {
+        "main": [
+          [
+            {
+              "node": "Parsear escenas",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Preparar prompt ComfyUI",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Parsear escenas": {
+        "main": [
+          [
+            {
+              "node": "Recorrer escenas",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Recorrer escenas": {
+        "main": [
+          [
+            {
+              "node": "Preparar concatenación",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Preparar prompt Flux (escena)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Preparar prompt Flux (escena)": {
+        "main": [
+          [
+            {
+              "node": "Encolar frame vídeo",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Encolar frame vídeo": {
+        "main": [
+          [
+            {
+              "node": "Esperar frame vídeo",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Esperar frame vídeo": {
+        "main": [
+          [
+            {
+              "node": "Comprobar historial frame",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Comprobar historial frame": {
+        "main": [
+          [
+            {
+              "node": "¿Frame listo?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿Frame listo?": {
+        "main": [
+          [
+            {
+              "node": "Extraer nombre de frame",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Esperar frame vídeo",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extraer nombre de frame": {
+        "main": [
+          [
+            {
+              "node": "Preparar prompt LTX (escena)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Preparar prompt LTX (escena)": {
+        "main": [
+          [
+            {
+              "node": "Encolar clip vídeo",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Encolar clip vídeo": {
+        "main": [
+          [
+            {
+              "node": "Esperar clip vídeo",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Esperar clip vídeo": {
+        "main": [
+          [
+            {
+              "node": "Comprobar historial clip",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Comprobar historial clip": {
+        "main": [
+          [
+            {
+              "node": "¿Clip listo?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿Clip listo?": {
+        "main": [
+          [
+            {
+              "node": "Extraer vídeo de escena",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Esperar clip vídeo",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extraer vídeo de escena": {
+        "main": [
+          [
+            {
+              "node": "Recorrer escenas",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Preparar concatenación": {
+        "main": [
+          [
+            {
+              "node": "Ejecutar ffmpeg",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ejecutar ffmpeg": {
+        "main": [
+          [
+            {
+              "node": "Crear subida vídeo en Notion",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Crear subida vídeo en Notion": {
+        "main": [
+          [
+            {
+              "node": "Descargar vídeo final",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Descargar vídeo final": {
+        "main": [
+          [
+            {
+              "node": "Enviar bytes vídeo a Notion",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Enviar bytes vídeo a Notion": {
+        "main": [
+          [
+            {
+              "node": "Actualizar página vídeo en Notion",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Actualizar página vídeo en Notion": {
+        "main": [
+          [
+            {
+              "node": "Preparar limpieza escenas",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Preparar limpieza escenas": {
+        "main": [
+          [
+            {
+              "node": "Limpiar clips de escena",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Limpiar clips de escena": {
+        "main": [
+          [
+            {
+              "node": "Recorrer una a una",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "staticData": null,
+    "nodeGroups": [],
+    "pinData": {},
+    "versionId": "7ed1e52c-b18c-439e-bc48-3df50b7da747",
+    "activeVersionId": null,
+    "versionCounter": 57,
+    "triggerCount": 0,
+    "sourceWorkflowId": null,
+    "tags": [],
+    "versionMetadata": {
+      "name": null,
+      "description": null
+    }
+  }
+]

@@ -1,0 +1,843 @@
+[
+  {
+    "updatedAt": "2026-08-21T13:25:19.777Z",
+    "createdAt": "2026-08-21T12:52:42.846Z",
+    "id": "eave-flujo-b-publicacion",
+    "name": "EAVE - Flujo B - Publicacion",
+    "description": null,
+    "active": false,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {
+          "content": "## Antes de ejecutar este workflow\n\n1. **Credencial Upload-Post**: Credentials → New → \"Header Auth\" → Name: `Authorization`, Value: `Apikey TU-API-KEY-AQUI` (la key la sacas del dashboard de upload-post.com). Llámala \"Upload-Post account\".\n2. Abre los nodos **Publicar vídeo**, **Publicar imagen**, **Publicar carrusel** y **Comprobar estado**: en \"Generic Auth Type\" → \"Header Auth\" selecciona la credencial creada en el paso 1.\n3. Abre el nodo **Configuración** y rellena `uploadPostUser` con el nombre de perfil que le pusiste en Upload-Post al conectar tus cuentas (ya puesto: `TU_USUARIO_UPLOAD_POST`).\n4. Notion: los nodos HTTP que llaman a la API de Notion llevan **Lowercase Headers = false** en Options (mismo motivo que en los otros flujos: la credencial Notion API sólo respeta `Notion-Version` con mayúsculas). Usan la credencial **Notion account** ya existente, reutilizada de Flujo A/Medios.\n5. **Solo Instagram y X están conectados en el plan Free de Upload-Post** (2 perfiles máx). El nodo \"Preparar publicación\" mapea `platform: tiktok` → se publica como Reel de Instagram (Upload-Post no tiene TikTok en el plan gratuito). Las filas de Facebook/LinkedIn se procesan igual, pero al no estar conectadas esas plataformas, Upload-Post devolverá error y la fila quedará en `status: Error` — es el comportamiento decidido (no se filtran de antemano).\n6. Procesa filas `status: Aprobado`, una a una. Usa `async_upload: true` siempre y hace polling a `/api/uploadposts/status` hasta que el resultado esté `completed` o `failed`.\n7. Ejecuta con \"Test workflow\".\n\n**Confirmado con publicaciones reales (2026-08-21):** vídeo→Reel de Instagram, imagen suelta→X (tuit con foto), carrusel de 4 fotos→Instagram. Los tres tipos de contenido funcionan.\n\n**Sobre `photos[]` (imagen/carrusel) — n8n NO acepta un array como valor de un body parameter multipart** (\"Arrays are not supported\"). Tampoco funcionó construir el multipart a mano con un nodo Code + body \"raw\" (\"Bad request\" / \"Username required\", causa exacta sin determinar). La solución que sí funciona: nodo **¿Es carrusel?** separa en dos nodos HTTP distintos — **Publicar imagen** (1 fila `photos[]` fija, `photoUrls[0]`) y **Publicar carrusel** (4 filas fijas `photos[]`, `photoUrls[0..3]`, asumiendo que un carrusel siempre trae 4 fotos — el valor de `carouselImageCount` en Flujo de medios). Si algún día se cambia `carouselImageCount` a un número distinto de 4, hay que ajustar el número de filas fijas en el nodo **Publicar carrusel**.",
+          "height": 900,
+          "width": 560
+        },
+        "id": "pub00000-0000-0000-0000-000000000001",
+        "name": "Notas de configuración",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -1360,
+          -704
+        ]
+      },
+      {
+        "parameters": {},
+        "id": "pub00000-0000-0000-0000-000000000002",
+        "name": "Iniciar manualmente",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          -1360,
+          320
+        ]
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "pub10000-0000-0000-0000-000000000001",
+                "name": "notionVersion",
+                "value": "2026-03-11",
+                "type": "string"
+              },
+              {
+                "id": "pub10000-0000-0000-0000-000000000002",
+                "name": "uploadPostUser",
+                "value": "TU_USUARIO_UPLOAD_POST",
+                "type": "string"
+              },
+              {
+                "id": "pub10000-0000-0000-0000-000000000003",
+                "name": "uploadPostBaseUrl",
+                "value": "https://api.upload-post.com",
+                "type": "string"
+              },
+              {
+                "id": "pub10000-0000-0000-0000-000000000004",
+                "name": "pollIntervalSeconds",
+                "value": 5,
+                "type": "number"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "pub00000-0000-0000-0000-000000000003",
+        "name": "Configuración",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.5,
+        "position": [
+          -1088,
+          320
+        ]
+      },
+      {
+        "parameters": {
+          "resource": "databasePage",
+          "operation": "getAll",
+          "dataSourceId": {
+            "__rl": true,
+            "value": "TU_NOTION_DATA_SOURCE_ID",
+            "mode": "list",
+            "cachedResultName": "Contenido Social (Pipeline)",
+            "cachedResultUrl": "https://app.notion.com/p/TU_NOTION_PAGE_ID"
+          },
+          "returnAll": true,
+          "filterType": "json",
+          "filterJson": "{\"property\":\"status\",\"status\":{\"equals\":\"Aprobado\"}}",
+          "options": {}
+        },
+        "id": "pub00000-0000-0000-0000-000000000004",
+        "name": "Buscar aprobados",
+        "type": "n8n-nodes-base.notion",
+        "typeVersion": 3,
+        "position": [
+          -816,
+          320
+        ],
+        "credentials": {
+          "notionApi": {
+            "id": "ID_CREDENCIAL_NOTION",
+            "name": "Notion account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "options": {}
+        },
+        "id": "pub00000-0000-0000-0000-000000000005",
+        "name": "Recorrer una a una",
+        "type": "n8n-nodes-base.splitInBatches",
+        "typeVersion": 3,
+        "position": [
+          -544,
+          320
+        ]
+      },
+      {
+        "parameters": {},
+        "id": "pub00000-0000-0000-0000-000000000006",
+        "name": "Completado",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          -272,
+          128
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const cfg = $('Configuración').first().json;\nconst item = $json;\n\nfunction extractUrls(prop) {\n  if (!Array.isArray(prop)) return [];\n  return prop.map((f) => {\n    if (typeof f === 'string') return f;\n    return (f && (f.url || (f.file && f.file.url) || (f.external && f.external.url))) || null;\n  }).filter(Boolean);\n}\n\nconst rawPlatform = item.property_platform;\nconst platformMap = { tiktok: 'instagram' };\nconst uploadPlatform = platformMap[rawPlatform] || rawPlatform;\n\nconst copy = item.property_copy || '';\nconst hashtags = Array.isArray(item.property_hashtags) ? item.property_hashtags : [];\nconst title = (copy + (hashtags.length ? '\\n\\n' + hashtags.join(' ') : '')).trim();\n\nconst contentType = item.property_content_type;\nconst imageUrls = extractUrls(item.property_image_url);\nconst videoUrls = extractUrls(item.property_video_url);\n\nreturn [{\n  json: {\n    pageId: item.id,\n    notionVersion: cfg.notionVersion,\n    uploadPostUser: cfg.uploadPostUser,\n    uploadPlatform: uploadPlatform,\n    rawPlatform: rawPlatform,\n    title: title,\n    contentType: contentType,\n    isVideo: contentType === 'video',\n    videoUrl: videoUrls[0] || '',\n    photoUrls: imageUrls,\n  },\n}];"
+        },
+        "id": "pub00000-0000-0000-0000-000000000007",
+        "name": "Preparar publicación",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -272,
+          320
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "pub20000-0000-0000-0000-000000000001",
+                "leftValue": "={{ $json.isVideo }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "equals"
+                }
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "pub00000-0000-0000-0000-000000000008",
+        "name": "¿Es vídeo?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          0,
+          320
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $('Configuración').first().json.uploadPostBaseUrl }}/api/upload",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "contentType": "multipart-form-data",
+          "bodyParameters": {
+            "parameters": [
+              {
+                "name": "user",
+                "value": "={{ $json.uploadPostUser }}"
+              },
+              {
+                "name": "platform[]",
+                "value": "={{ $json.uploadPlatform }}"
+              },
+              {
+                "name": "video",
+                "value": "={{ $json.videoUrl }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $json.title }}"
+              },
+              {
+                "name": "async_upload",
+                "value": "true"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "pub00000-0000-0000-0000-000000000009",
+        "name": "Publicar vídeo",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          272,
+          192
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "ID_CREDENCIAL_UPLOAD_POST",
+            "name": "Upload-Post account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "pub20000-0000-0000-0000-000000000006",
+                "leftValue": "={{ $json.contentType }}",
+                "rightValue": "carousel",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "pub00000-0000-0000-0000-00000000000h",
+        "name": "¿Es carrusel?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          0,
+          448
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $('Configuración').first().json.uploadPostBaseUrl }}/api/upload_photos",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "contentType": "multipart-form-data",
+          "bodyParameters": {
+            "parameters": [
+              {
+                "name": "user",
+                "value": "={{ $json.uploadPostUser }}"
+              },
+              {
+                "name": "platform[]",
+                "value": "={{ $json.uploadPlatform }}"
+              },
+              {
+                "name": "photos[]",
+                "value": "={{ $json.photoUrls[0] }}"
+              },
+              {
+                "name": "photos[]",
+                "value": "={{ $json.photoUrls[1] }}"
+              },
+              {
+                "name": "photos[]",
+                "value": "={{ $json.photoUrls[2] }}"
+              },
+              {
+                "name": "photos[]",
+                "value": "={{ $json.photoUrls[3] }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $json.title }}"
+              },
+              {
+                "name": "async_upload",
+                "value": "true"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "pub00000-0000-0000-0000-00000000000i",
+        "name": "Publicar carrusel",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          272,
+          520
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "ID_CREDENCIAL_UPLOAD_POST",
+            "name": "Upload-Post account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $('Configuración').first().json.uploadPostBaseUrl }}/api/upload_photos",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "contentType": "multipart-form-data",
+          "bodyParameters": {
+            "parameters": [
+              {
+                "name": "user",
+                "value": "={{ $json.uploadPostUser }}"
+              },
+              {
+                "name": "platform[]",
+                "value": "={{ $json.uploadPlatform }}"
+              },
+              {
+                "name": "photos[]",
+                "value": "={{ $json.photoUrls[0] }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $json.title }}"
+              },
+              {
+                "name": "async_upload",
+                "value": "true"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "pub00000-0000-0000-0000-00000000000a",
+        "name": "Publicar imagen",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          272,
+          376
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "ID_CREDENCIAL_UPLOAD_POST",
+            "name": "Upload-Post account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const prep = $('Preparar publicación').first().json;\nreturn [{\n  json: {\n    pageId: prep.pageId,\n    notionVersion: prep.notionVersion,\n    requestId: $json.request_id,\n  },\n}];"
+        },
+        "id": "pub00000-0000-0000-0000-00000000000b",
+        "name": "Extraer request_id",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          544,
+          320
+        ]
+      },
+      {
+        "parameters": {},
+        "id": "pub00000-0000-0000-0000-00000000000c",
+        "name": "Esperar publicación",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.1,
+        "position": [
+          816,
+          320
+        ],
+        "webhookId": "pub00000-wait-flujo-b-0001"
+      },
+      {
+        "parameters": {
+          "url": "={{ $('Configuración').first().json.uploadPostBaseUrl }}/api/uploadposts/status?request_id={{ $('Extraer request_id').first().json.requestId }}",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "options": {}
+        },
+        "id": "pub00000-0000-0000-0000-00000000000d",
+        "name": "Comprobar estado",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          1088,
+          320
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "ID_CREDENCIAL_UPLOAD_POST",
+            "name": "Upload-Post account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "combinator": "or",
+            "conditions": [
+              {
+                "id": "pub20000-0000-0000-0000-000000000002",
+                "leftValue": "={{ $json.status }}",
+                "rightValue": "completed",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                }
+              },
+              {
+                "id": "pub20000-0000-0000-0000-000000000003",
+                "leftValue": "={{ $json.status }}",
+                "rightValue": "failed",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                }
+              },
+              {
+                "id": "pub20000-0000-0000-0000-000000000004",
+                "leftValue": "={{ $json.status }}",
+                "rightValue": "not_found",
+                "operator": {
+                  "type": "string",
+                  "operation": "equals"
+                }
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "pub00000-0000-0000-0000-00000000000e",
+        "name": "¿Publicación lista?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1360,
+          320
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const res = $json;\nconst prep = $('Extraer request_id').first().json;\nconst result = (res.results && res.results[0]) || {};\nconst isSuccess = res.status === 'completed' && result.success !== false;\nconst publishedUrl = result.post_url || result.message || '';\nconst errorMessage = res.status === 'failed'\n  ? (res.message || 'Fallo en Upload-Post (sin detalle)')\n  : (res.status === 'not_found'\n    ? 'Upload-Post no encontró el request_id (posible timeout)'\n    : (result.success === false ? (result.message || 'La plataforma reportó un fallo') : ''));\n\nreturn [{\n  json: {\n    pageId: prep.pageId,\n    notionVersion: prep.notionVersion,\n    requestId: prep.requestId,\n    success: isSuccess,\n    publishedUrl: publishedUrl,\n    errorMessage: errorMessage,\n  },\n}];"
+        },
+        "id": "pub00000-0000-0000-0000-00000000000f",
+        "name": "Preparar resultado",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1632,
+          192
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "pub20000-0000-0000-0000-000000000005",
+                "leftValue": "={{ $json.success }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "equals"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "pub00000-0000-0000-0000-000000000010",
+        "name": "¿Publicado con éxito?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1904,
+          192
+        ]
+      },
+      {
+        "parameters": {
+          "method": "PATCH",
+          "url": "=https://api.notion.com/v1/pages/{{ $json.pageId }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "notionApi",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Notion-Version",
+                "value": "={{ $json.notionVersion }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ properties: { status: { status: { name: 'Publicado' } }, published_url: { url: $json.publishedUrl || null }, publication_id: { rich_text: [{ text: { content: $json.requestId || '' } }] }, published_at: { date: { start: new Date().toISOString() } } } }) }}",
+          "options": {
+            "lowercaseHeaders": false
+          }
+        },
+        "id": "pub00000-0000-0000-0000-000000000011",
+        "name": "Actualizar página - Publicado",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2176,
+          96
+        ],
+        "credentials": {
+          "notionApi": {
+            "id": "ID_CREDENCIAL_NOTION",
+            "name": "Notion account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "method": "PATCH",
+          "url": "=https://api.notion.com/v1/pages/{{ $json.pageId }}",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "notionApi",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Notion-Version",
+                "value": "={{ $json.notionVersion }}"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ properties: { status: { status: { name: 'Error' } }, error_message: { rich_text: [{ text: { content: (($json.errorMessage)||'').slice(0,2000) } }] } } }) }}",
+          "options": {
+            "lowercaseHeaders": false
+          }
+        },
+        "id": "pub00000-0000-0000-0000-000000000012",
+        "name": "Actualizar página - Error",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          2176,
+          288
+        ],
+        "credentials": {
+          "notionApi": {
+            "id": "ID_CREDENCIAL_NOTION",
+            "name": "Notion account"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Iniciar manualmente": {
+        "main": [
+          [
+            {
+              "node": "Configuración",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Configuración": {
+        "main": [
+          [
+            {
+              "node": "Buscar aprobados",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Buscar aprobados": {
+        "main": [
+          [
+            {
+              "node": "Recorrer una a una",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Recorrer una a una": {
+        "main": [
+          [
+            {
+              "node": "Completado",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Preparar publicación",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Preparar publicación": {
+        "main": [
+          [
+            {
+              "node": "¿Es vídeo?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿Es vídeo?": {
+        "main": [
+          [
+            {
+              "node": "Publicar vídeo",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "¿Es carrusel?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿Es carrusel?": {
+        "main": [
+          [
+            {
+              "node": "Publicar carrusel",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Publicar imagen",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Publicar vídeo": {
+        "main": [
+          [
+            {
+              "node": "Extraer request_id",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Publicar carrusel": {
+        "main": [
+          [
+            {
+              "node": "Extraer request_id",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Publicar imagen": {
+        "main": [
+          [
+            {
+              "node": "Extraer request_id",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Extraer request_id": {
+        "main": [
+          [
+            {
+              "node": "Esperar publicación",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Esperar publicación": {
+        "main": [
+          [
+            {
+              "node": "Comprobar estado",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Comprobar estado": {
+        "main": [
+          [
+            {
+              "node": "¿Publicación lista?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿Publicación lista?": {
+        "main": [
+          [
+            {
+              "node": "Preparar resultado",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Esperar publicación",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Preparar resultado": {
+        "main": [
+          [
+            {
+              "node": "¿Publicado con éxito?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿Publicado con éxito?": {
+        "main": [
+          [
+            {
+              "node": "Actualizar página - Publicado",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Actualizar página - Error",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Actualizar página - Publicado": {
+        "main": [
+          [
+            {
+              "node": "Recorrer una a una",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Actualizar página - Error": {
+        "main": [
+          [
+            {
+              "node": "Recorrer una a una",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "staticData": null,
+    "nodeGroups": [],
+    "pinData": {},
+    "versionId": "ecb900b6-6372-4493-a59f-b64a36e57718",
+    "activeVersionId": null,
+    "versionCounter": 13,
+    "triggerCount": 0,
+    "sourceWorkflowId": null,
+    "tags": [],
+    "versionMetadata": {
+      "name": null,
+      "description": null
+    }
+  }
+]

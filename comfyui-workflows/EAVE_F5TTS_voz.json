@@ -1,0 +1,160 @@
+{
+  "last_node_id": 4,
+  "last_link_id": 2,
+  "nodes": [
+    {
+      "id": 4,
+      "type": "Note",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        380,
+        200
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "EAVE - F5-TTS (voz en español)\n\nPasos para usarlo:\n1. En 'Cargar audio de referencia': sube un clip de 5-15s de la voz a clonar (botón de subir del nodo, o coloca el archivo en ComfyUI/input y selecciónalo).\n2. En 'F5-TTS Audio from input', campo sample_text: escribe EXACTAMENTE lo que se dice en ese audio de referencia.\n3. En 'speech': escribe el texto que quieres que diga la voz generada (el voiceover_script de una escena, por ejemplo).\n4. model ya está en F5-ES (español). model_type en F5TTS_v1_Base (la versión más reciente).\n5. Ejecuta (Run). El resultado se guarda en ComfyUI/output/audio/.\n\nLa primera vez que se ejecute, el nodo puede tardar un poco más porque descarga el modelo F5-ES de Hugging Face si no lo tienes ya en caché."
+      ],
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 1,
+      "type": "LoadAudio",
+      "pos": [
+        40,
+        300
+      ],
+      "size": [
+        340,
+        120
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        }
+      ],
+      "title": "Cargar audio de referencia (5-15s)",
+      "properties": {
+        "Node name for S&R": "LoadAudio"
+      },
+      "widgets_values": [
+        "EAVE_referencia_voz_13s.wav"
+      ]
+    },
+    {
+      "id": 2,
+      "type": "F5TTSAudioInputs",
+      "pos": [
+        440,
+        60
+      ],
+      "size": [
+        420,
+        460
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "sample_audio",
+          "type": "AUDIO",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "AUDIO",
+          "type": "AUDIO",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        }
+      ],
+      "title": "F5-TTS Audio from input",
+      "properties": {
+        "Node name for S&R": "F5TTSAudioInputs"
+      },
+      "widgets_values": [
+        "Antes de decidir, hay algo que deberías saber. No todas las viviendas ni todos los negocios tienen las mismas necesidades energéticas.",
+        "Hola, soy la voz de EAVE. Este es un ejemplo de narración para nuestros vídeos de redes sociales.",
+        -1,
+        "fixed",
+        "F5-ES",
+        "auto",
+        1,
+        "F5TTS_v1_Base"
+      ]
+    },
+    {
+      "id": 3,
+      "type": "SaveAudio",
+      "pos": [
+        920,
+        60
+      ],
+      "size": [
+        320,
+        100
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "link": 2
+        }
+      ],
+      "outputs": [],
+      "title": "Guardar audio generado",
+      "properties": {
+        "Node name for S&R": "SaveAudio"
+      },
+      "widgets_values": [
+        "EAVE/voz_eave"
+      ]
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      2,
+      0,
+      "AUDIO"
+    ],
+    [
+      2,
+      2,
+      0,
+      3,
+      0,
+      "AUDIO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}

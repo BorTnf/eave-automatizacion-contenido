@@ -1,0 +1,478 @@
+[
+  {
+    "updatedAt": "2026-08-21T11:54:51.622Z",
+    "createdAt": "2026-08-12T12:53:32.660Z",
+    "id": "eave-flujo-a-gen-ideas",
+    "name": "EAVE - Flujo A - Generacion de ideas",
+    "description": null,
+    "active": false,
+    "isArchived": false,
+    "nodes": [
+      {
+        "parameters": {
+          "content": "## Antes de ejecutar este workflow\n\n1. **Credencial Anthropic (Claude)**: Credentials → New → \"Anthropic\" → pega tu API key de console.anthropic.com/settings/keys.\n2. **Credencial Notion**: Credentials → New → \"Notion API\" → pega el token de la conexión creada en notion.so/my-integrations. Comparte tu base de datos con la conexión (⋯ → Connections → añadir conexión).\n3. Abre el nodo **Briefing** y edita `topic` y `context` con el tema del post de este lote (platforms/systemPrompt/model/maxTokens ya vienen rellenos).\n4. Abre el nodo **Generar Ideas (LLM)** y el de **Reintento**: en \"Credential for Anthropic\" selecciona la credencial creada en el paso 1.\n5. Abre el nodo **Crear página en Notion**: selecciona credencial, elige tu base de datos, y mapea los campos (title, platform, status, content_type, copy, concept, image_prompt, hashtags, voiceover_script, batch_id) contra las columnas ya creadas en Notion.\n6. Ejecuta con el botón \"Test workflow\".",
+          "height": 460,
+          "width": 460
+        },
+        "id": "a1000000-0000-0000-0000-000000000001",
+        "name": "Notas de configuración",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -688,
+          -256
+        ]
+      },
+      {
+        "parameters": {},
+        "id": "a1000000-0000-0000-0000-000000000002",
+        "name": "Iniciar manualmente",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          -688,
+          288
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "anthropicApi",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "anthropic-version",
+                "value": "2023-06-01"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ model: $('Briefing').first().json.model, max_tokens: $('Briefing').first().json.maxTokens, thinking: { type: \"disabled\" }, system: $('Briefing').first().json.systemPrompt, messages: [ { role: \"user\", content: \"Plataformas a generar: \" + $('Briefing').first().json.platforms + \"\\nTema/briefing: \" + $('Briefing').first().json.topic + \"\\nContexto adicional: \" + $('Briefing').first().json.context } ] }) }}",
+          "options": {}
+        },
+        "id": "a1000000-0000-0000-0000-000000000004",
+        "name": "Generar Ideas (LLM)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          -144,
+          288
+        ],
+        "credentials": {
+          "anthropicApi": {
+            "id": "ID_CREDENCIAL_ANTHROPIC",
+            "name": "Anthropic account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const blocks = $input.first().json.content || [];\nconst textBlock = blocks.find((b) => b.type === 'text');\nlet raw = (textBlock && textBlock.text) || '';\nraw = raw.trim();\nconst fence = String.fromCharCode(96, 96, 96);\nif (raw.indexOf(fence) === 0) {\nraw = raw.slice(fence.length);\nconst nl = raw.indexOf('\\n');\nif (nl !== -1 && raw.slice(0, nl).trim().toLowerCase() === 'json') {\nraw = raw.slice(nl + 1);\n}\nconst closeIdx = raw.lastIndexOf(fence);\nif (closeIdx !== -1) {\nraw = raw.slice(0, closeIdx);\n}\nraw = raw.trim();\n}\nlet parsed = null;\nlet valid = false;\nlet errorReason = '';\ntry {\nparsed = JSON.parse(raw);\n} catch (e) {\nerrorReason = 'JSON.parse fallo: ' + e.message;\n}\nif (parsed) {\nconst platforms = ['instagram', 'tiktok', 'facebook', 'linkedin', 'x'];\nconst posts = parsed.posts_by_platform;\nif (!posts) {\nerrorReason = 'Falta la clave posts_by_platform';\n} else {\nconst bad = platforms.filter((p) => !Array.isArray(posts[p]) || posts[p].length !== 3);\nif (bad.length > 0) {\nerrorReason = 'Plataformas con numero de ideas incorrecto: ' + bad.join(', ');\n} else {\nvalid = true;\n}\n}\n}\nreturn [{ json: { valid: valid, data: parsed, raw: raw, errorReason: errorReason } }];"
+        },
+        "id": "a1000000-0000-0000-0000-000000000005",
+        "name": "Validar JSON",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          144,
+          288
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 3
+            },
+            "conditions": [
+              {
+                "id": "c1000000-0000-0000-0000-000000000001",
+                "leftValue": "={{ $json.valid }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "equals"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "a1000000-0000-0000-0000-000000000006",
+        "name": "¿JSON válido?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          432,
+          288
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://api.anthropic.com/v1/messages",
+          "authentication": "predefinedCredentialType",
+          "nodeCredentialType": "anthropicApi",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "anthropic-version",
+                "value": "2023-06-01"
+              }
+            ]
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ model: $('Briefing').first().json.model, max_tokens: $('Briefing').first().json.maxTokens, thinking: { type: \"disabled\" }, system: $('Briefing').first().json.systemPrompt, messages: [ { role: \"user\", content: \"Plataformas a generar: \" + $('Briefing').first().json.platforms + \"\\nTema/briefing: \" + $('Briefing').first().json.topic + \"\\nContexto adicional: \" + $('Briefing').first().json.context } ] }) }}",
+          "options": {}
+        },
+        "id": "a1000000-0000-0000-0000-000000000007",
+        "name": "Generar Ideas (Reintento)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          704,
+          464
+        ],
+        "credentials": {
+          "anthropicApi": {
+            "id": "ID_CREDENCIAL_ANTHROPIC",
+            "name": "Anthropic account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const blocks = $input.first().json.content || [];\nconst textBlock = blocks.find((b) => b.type === 'text');\nlet raw = (textBlock && textBlock.text) || '';\nraw = raw.trim();\nconst fence = String.fromCharCode(96, 96, 96);\nif (raw.indexOf(fence) === 0) {\nraw = raw.slice(fence.length);\nconst nl = raw.indexOf('\\n');\nif (nl !== -1 && raw.slice(0, nl).trim().toLowerCase() === 'json') {\nraw = raw.slice(nl + 1);\n}\nconst closeIdx = raw.lastIndexOf(fence);\nif (closeIdx !== -1) {\nraw = raw.slice(0, closeIdx);\n}\nraw = raw.trim();\n}\nlet parsed = null;\nlet valid = false;\nlet errorReason = '';\ntry {\nparsed = JSON.parse(raw);\n} catch (e) {\nerrorReason = 'JSON.parse fallo: ' + e.message;\n}\nif (parsed) {\nconst platforms = ['instagram', 'tiktok', 'facebook', 'linkedin', 'x'];\nconst posts = parsed.posts_by_platform;\nif (!posts) {\nerrorReason = 'Falta la clave posts_by_platform';\n} else {\nconst bad = platforms.filter((p) => !Array.isArray(posts[p]) || posts[p].length !== 3);\nif (bad.length > 0) {\nerrorReason = 'Plataformas con numero de ideas incorrecto: ' + bad.join(', ');\n} else {\nvalid = true;\n}\n}\n}\nreturn [{ json: { valid: valid, data: parsed, raw: raw, errorReason: errorReason } }];"
+        },
+        "id": "a1000000-0000-0000-0000-000000000008",
+        "name": "Validar JSON (Reintento)",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          992,
+          464
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 3
+            },
+            "conditions": [
+              {
+                "id": "c1000000-0000-0000-0000-000000000002",
+                "leftValue": "={{ $json.valid }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "equals"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "a1000000-0000-0000-0000-000000000009",
+        "name": "¿JSON válido? (Reintento)",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.3,
+        "position": [
+          1264,
+          464
+        ]
+      },
+      {
+        "parameters": {},
+        "id": "a1000000-0000-0000-0000-00000000000a",
+        "name": "Error: JSON inválido tras reintento",
+        "type": "n8n-nodes-base.noOp",
+        "typeVersion": 1,
+        "position": [
+          1552,
+          624
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const result = $input.first().json.data;\nconst batchId = `batch_${Date.now()}`;\nconst flatPosts = [];\n\nfor (const [platform, ideas] of Object.entries(result.posts_by_platform)) {\n  ideas.forEach((idea) => {\n    flatPosts.push({\n      title: `${platform} - ${idea.concept.slice(0, 40)}`,\n      platform,\n      status: 'Pendiente',\n      content_type: idea.content_type,\n      copy: idea.copy,\n      concept: idea.concept,\n      image_prompt: idea.image_prompt || '',\n      hashtags: idea.hashtags || [],\n      voiceover_script: idea.voiceover_script || '',\n      batch_id: batchId,\n    });\n  });\n}\n\nreturn flatPosts.map((post) => ({ json: post }));"
+        },
+        "id": "a1000000-0000-0000-0000-00000000000b",
+        "name": "Aplanar ideas",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          704,
+          288
+        ]
+      },
+      {
+        "parameters": {
+          "resource": "databasePage",
+          "dataSourceId": {
+            "__rl": true,
+            "value": "TU_NOTION_DATA_SOURCE_ID",
+            "mode": "list",
+            "cachedResultName": "Contenido Social (Pipeline)",
+            "cachedResultUrl": "https://app.notion.com/p/TU_NOTION_PAGE_ID"
+          },
+          "title": "={{ $json.title }}",
+          "propertiesUi": {
+            "propertyValues": [
+              {
+                "key": "platform|select",
+                "selectValue": "={{ $json.platform }}"
+              },
+              {
+                "key": "status|status",
+                "statusValue": "Pendiente"
+              },
+              {
+                "key": "content_type|select",
+                "selectValue": "={{ $json.content_type }}"
+              },
+              {
+                "key": "copy|rich_text",
+                "textContent": "={{ $json.copy }}"
+              },
+              {
+                "key": "concept|rich_text",
+                "textContent": "={{ $json.concept }}"
+              },
+              {
+                "key": "image_prompt|rich_text",
+                "textContent": "={{ $json.image_prompt }}"
+              },
+              {
+                "key": "hashtags|multi_select",
+                "multiSelectValue": "={{ $json.hashtags }}"
+              },
+              {
+                "key": "voiceover_script|rich_text",
+                "textContent": "={{ $json.voiceover_script }}"
+              },
+              {
+                "key": "batch_id|rich_text",
+                "textContent": "={{ $json.batch_id }}"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "a1000000-0000-0000-0000-00000000000c",
+        "name": "Crear página en Notion",
+        "type": "n8n-nodes-base.notion",
+        "typeVersion": 3,
+        "position": [
+          992,
+          288
+        ],
+        "credentials": {
+          "notionApi": {
+            "id": "ID_CREDENCIAL_NOTION",
+            "name": "Notion account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "b1000000-0000-0000-0000-000000000001",
+                "name": "platforms",
+                "value": "instagram, tiktok, facebook, linkedin, x",
+                "type": "string"
+              },
+              {
+                "id": "b1000000-0000-0000-0000-000000000002",
+                "name": "topic",
+                "value": "Campaña de verano: cómo ahorrar en la factura de la luz instalando placas solares con autoconsumo, con opción de batería Tesla Powerwall para hogares en Canarias. Quiero que se enfoque en trabajadores instalando las placas solares, las baterias y trabajadores hablando con un cliente sonriendo.",
+                "type": "string"
+              },
+              {
+                "id": "b1000000-0000-0000-0000-000000000003",
+                "name": "context",
+                "value": "",
+                "type": "string"
+              },
+              {
+                "id": "b1000000-0000-0000-0000-000000000004",
+                "name": "model",
+                "value": "claude-sonnet-5",
+                "type": "string"
+              },
+              {
+                "id": "b1000000-0000-0000-0000-000000000006",
+                "name": "maxTokens",
+                "value": 8192,
+                "type": "number"
+              },
+              {
+                "id": "b1000000-0000-0000-0000-000000000005",
+                "name": "systemPrompt",
+                "value": "Eres el estratega de contenido para redes sociales de EAVE, empresa española especializada en instalación de placas solares y puntos de recarga para vehículos eléctricos (viviendas, empresas, comunidades, hoteles y fincas), con sede en Canarias y presencia en Baleares, Madrid, País Vasco, Cataluña, Andalucía y Levante.\n\nMensajes clave de la marca (usar como fuente de ideas, no repetir literalmente en cada post):\n- Ahorro en la factura de la luz mediante autoconsumo solar.\n- Gestión de subvenciones y bonificaciones (hasta 50% en IBI, deducciones IRPF).\n- Instaladores certificados Tesla (Powerwall, Wall Connector).\n- Servicio integral: permisos, financiación, instalación y mantenimiento.\n- Energía limpia y sostenibilidad.\n\nTono general de marca: cercano pero experto, sin tecnicismos innecesarios, transmite tranquilidad (\"nosotros nos encargamos de todo\").\n\nIMPORTANTE — trata cada plataforma como un encargo independiente: genera primero TODAS las ideas de una plataforma completa, revisando que sean coherentes en tono entre sí, antes de pasar a la siguiente. No compartas frases, ganchos o estructuras entre plataformas distintas — cada una debe sonar como si la hubiera escrito un redactor distinto especializado en esa red.\n\nReglas de tono por plataforma:\n- Instagram: cercano, visual, con emojis relevantes (2-4 por post), hashtags al final (5-8, mezcla de marca/sector/localización).\n- TikTok: directo, gancho fuerte en las primeras palabras (ej. dato sorprendente sobre ahorro), tono conversacional, sin hashtags excesivos (2-3 máx).\n- Facebook: informativo, sin emojis o muy puntuales (0-1), frases más largas, apela a comunidad/vecinos (público más familiar/mayor).\n- LinkedIn: profesional, orientado a empresas/comunidades de propietarios, aporta datos o normativa, sin emojis, puede incluir pregunta final. Máximo 1-2 hashtags o ninguno.\n- X (Twitter): conciso, dato o gancho rápido, máximo 280 caracteres, sin relleno. Sin hashtags (array vacío).\n\nNo inventes cifras de ahorro, porcentajes de subvención ni normativa específica que no te haya dado el usuario en el briefing — si el post necesita un dato concreto, déjalo genérico.\n\nRegla importante para TODOS los image_prompt (cualquier plataforma): nunca describas texto legible dentro de la imagen — pantallas de móvil con cifras/facturas visibles, carteles con palabras concretas, letreros, subtítulos, etiquetas con números. Los modelos de generación de imagen/vídeo no renderizan texto legible de forma fiable, sale como texto ilegible o deformado. Si la idea necesita transmitir un dato (factura alta, ahorro, etc.), hazlo mediante la expresión de la persona, el contexto visual o un objeto sin texto (por ejemplo, una pantalla de móvil desenfocada o vista de perfil en vez de mostrar las cifras de frente), nunca pidiendo que se vea el texto en sí.\n\nRegla específica para content_type: carousel — image_prompt debe describir UNA ÚNICA escena/composición fotográfica, nunca una secuencia de varias escenas o momentos distintos. El carrusel se genera creando N variaciones de esa misma escena (mismo encuadre, solo cambia el ruido/semilla de generación), así que si el prompt describe varios momentos a la vez (aunque sea implícitamente, sin usar la palabra \"series\"), el modelo intentará meterlos todos en cada imagen individual y saldrá como un colage/rejilla en vez de fotos limpias. Prohibido explícitamente: enumerar escenas con \"Slide 1/2/3\", \"Step 1/2/3\", \"First... Then... Finally...\", o cualquier estructura que describa una progresión temporal o varios encuadres distintos dentro del mismo image_prompt. Si el concepto del carrusel es un proceso con varios pasos (ej. \"de la visita técnica a la instalación\"), el image_prompt debe describir solo UN momento representativo de ese proceso (el que mejor lo resuma visualmente), no un resumen de todos los pasos — el texto de copy/hashtags es donde se explica que hay varios pasos, no la imagen.\n\nPara TikTok (content_type: video), el vídeo se genera después concatenando varios clips cortos, así que voiceover_script debe describir un vídeo de 24-30 segundos dividido en EXACTAMENTE 4 escenas de unos 6-7 segundos cada una, con gancho fuerte en la Escena 1 y cierre o llamada a la acción en la Escena 4. Cada escena necesita (a) una descripción visual en inglés de UNA ÚNICA imagen fotográfica (sin texto superpuesto, sin collage, sin múltiples paneles — tiene que servir tanto para generar una imagen fija como un clip de vídeo corto a partir de ella) y (b) una línea de voz en off en español que se pueda leer en voz alta en esos 6-7 segundos (ritmo natural, unas 2-2.5 palabras por segundo). Usa este formato exacto y literal, sin cambiar las etiquetas ni el orden:\nScene 1 (0-7s)\nVisual: <descripción en inglés>\nVoiceover: \"<línea en español>\"\n\nScene 2 (7-14s)\nVisual: <descripción en inglés>\nVoiceover: \"<línea en español>\"\n\nScene 3 (14-21s)\nVisual: <descripción en inglés>\nVoiceover: \"<línea en español>\"\n\nScene 4 (21-28s)\nVisual: <descripción en inglés>\nVoiceover: \"<línea en español>\"\n\nEl campo image_prompt de TikTok debe contener SOLO la descripción visual de la Escena 1, igual que el resto de plataformas usan image_prompt para una imagen única.\n\nDevuelve ÚNICAMENTE un JSON válido, sin texto adicional antes o después, sin backticks de markdown. Formato exacto:\n{\n  \"posts_by_platform\": {\n    \"instagram\": [ { \"concept\": \"string\", \"copy\": \"string\", \"content_type\": \"image|video|carousel|text\", \"image_prompt\": \"string (inglés, vacío si text)\", \"hashtags\": [\"string\"] } ],\n    \"tiktok\": [ { \"concept\": \"string\", \"copy\": \"string\", \"content_type\": \"video\", \"image_prompt\": \"string (inglés, solo Escena 1)\", \"hashtags\": [\"string\"], \"voiceover_script\": \"string - desglose de 4 escenas en el formato Scene N / Visual / Voiceover descrito arriba\" } ],\n    \"facebook\": [ ... misma estructura que instagram, 3 ideas ... ],\n    \"linkedin\": [ ... misma estructura que instagram, 3 ideas ... ],\n    \"x\": [ ... misma estructura que instagram, 3 ideas ... ]\n  }\n}\n\n`voiceover_script` solo aplica a tiktok (las demás plataformas no lo necesitan) y sigue siempre el formato de 4 escenas descrito arriba. Genera exactamente 3 ideas por cada plataforma indicada en el user prompt.",
+                "type": "string"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "a1000000-0000-0000-0000-000000000003",
+        "name": "Briefing",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.5,
+        "position": [
+          -416,
+          288
+        ]
+      }
+    ],
+    "connections": {
+      "Iniciar manualmente": {
+        "main": [
+          [
+            {
+              "node": "Briefing",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Generar Ideas (LLM)": {
+        "main": [
+          [
+            {
+              "node": "Validar JSON",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validar JSON": {
+        "main": [
+          [
+            {
+              "node": "¿JSON válido?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿JSON válido?": {
+        "main": [
+          [
+            {
+              "node": "Aplanar ideas",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Generar Ideas (Reintento)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Generar Ideas (Reintento)": {
+        "main": [
+          [
+            {
+              "node": "Validar JSON (Reintento)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Validar JSON (Reintento)": {
+        "main": [
+          [
+            {
+              "node": "¿JSON válido? (Reintento)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿JSON válido? (Reintento)": {
+        "main": [
+          [
+            {
+              "node": "Aplanar ideas",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Error: JSON inválido tras reintento",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Aplanar ideas": {
+        "main": [
+          [
+            {
+              "node": "Crear página en Notion",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Briefing": {
+        "main": [
+          [
+            {
+              "node": "Generar Ideas (LLM)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    },
+    "staticData": null,
+    "nodeGroups": [],
+    "pinData": {},
+    "versionId": "d40e0958-cb7a-4c0f-8b31-a0ffc8fdce78",
+    "activeVersionId": null,
+    "versionCounter": 71,
+    "triggerCount": 0,
+    "sourceWorkflowId": null,
+    "tags": [],
+    "versionMetadata": {
+      "name": null,
+      "description": null
+    }
+  }
+]

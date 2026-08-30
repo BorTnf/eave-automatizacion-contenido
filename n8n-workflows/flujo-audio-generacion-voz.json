@@ -1,0 +1,36 @@
+[
+  {
+    "id": "eave-flujo-audio-generacion-voz",
+    "name": "EAVE - Flujo Audio - Generacion de voz",
+    "nodes": [
+      {
+        "parameters": {
+          "content": "## Flujo Audio - Generación de voz (placeholder, sin construir)\n\nOrden real del pipeline: A (ideas) → Medios (imagen/vídeo mudo) → **Audio (aquí)** → B (publicación).\n\n**Disparo**: siempre manual, nunca automático (igual que Flujo B) — porque la voz se generará con ElevenLabs (API de pago) y no queremos gastar en contenido que el usuario todavía no ha aprobado.\n\n**Qué debe hacer cuando se construya**:\n1. Buscar en Notion filas con `status: Generar audio` (nuevo estado, entre `Revisión` y `Aprobado`).\n2. Por cada fila: generar la narración completa con ElevenLabs sobre el `voiceover_script` de toda la idea (NO por escena suelta: probado, sonaba inconexo).\n3. Mezclar el audio con el vídeo mudo ya generado (`video_url` actual de la fila) vía ffmpeg.\n4. Subtítulos: usar los timestamps por palabra que devuelve la API de ElevenLabs para generar un .srt y quemarlo en el mismo paso de mezcla.\n5. Subir el vídeo ya con voz+subtítulos a Notion (reemplazando `video_url`) y pasar la fila a `status: Aprobado`, para que Flujo B la publique.\n\nContexto completo de la decisión: en la documentación interna del proyecto.",
+          "height": 480,
+          "width": 560
+        },
+        "id": "a0000001-0000-0000-0000-000000000001",
+        "name": "Notas - qué falta por construir",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -400,
+          -240
+        ]
+      },
+      {
+        "parameters": {},
+        "id": "a0000001-0000-0000-0000-000000000002",
+        "name": "Iniciar manualmente",
+        "type": "n8n-nodes-base.manualTrigger",
+        "typeVersion": 1,
+        "position": [
+          -400,
+          160
+        ]
+      }
+    ],
+    "connections": {},
+    "settings": {}
+  }
+]
